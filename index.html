@@ -858,7 +858,7 @@ const DEFAULT_CONFIG = {
   sheetUrl: "https://docs.google.com/spreadsheets/d/1Ctbdrr3B3W8PAVHa3-ADJ5fTHFHgEW9QHmgIXrr_nxI/edit?gid=0#gid=0",
   sheetName: "Presensi_Harian",
   sheetRange: "A5:U100",
-  webAppUrl: "", // Tempel URL Web App dari Google Apps Script di sini atau via menu Koneksi
+  webAppUrl: "https://script.google.com/macros/s/AKfycbx2vG5mYjv5V7-3MtRaj71zYKuksIgRUNOlgS_OjjsXfwrxaTDKMlqCOBF3mMB0kkyU/exec",
   adminPin: "8888"
 };
 
@@ -896,7 +896,15 @@ let currentGpsCoords = null;
 function getConfig() {
   try {
     const raw = localStorage.getItem(KEY_CONFIG);
-    if (raw) return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        ...DEFAULT_CONFIG,
+        ...parsed,
+        webAppUrl: parsed.webAppUrl || DEFAULT_CONFIG.webAppUrl,
+        sheetUrl: parsed.sheetUrl || DEFAULT_CONFIG.sheetUrl
+      };
+    }
   } catch (e) {}
   return { ...DEFAULT_CONFIG };
 }
@@ -1291,8 +1299,6 @@ async function syncNowWithSheets(isKiosk = false) {
       if (data.ok) {
         // Merge Master Karyawan
         if (Array.isArray(data.employees) && data.employees.length > 0) {
-          const remoteMap = new Map(data.employees.map(e => [e.nik.toUpperCase(), e]));
-          
           employees = data.employees.map(remoteEmp => {
             const local = employees.find(e => e.nik.toUpperCase() === remoteEmp.nik.toUpperCase());
             return {
@@ -1333,6 +1339,7 @@ async function syncNowWithSheets(isKiosk = false) {
         }
 
         saveEmployees();
+        populateLoginDatalist();
         rebuildFilters();
         filterData();
         renderEmployeeDashboard();
@@ -2088,6 +2095,7 @@ async function saveEmployee() {
   }
 
   saveEmployees();
+  populateLoginDatalist();
   rebuildFilters();
   filterData();
   closeModal('add');
@@ -2104,6 +2112,7 @@ async function deleteEmployee(idx) {
   if (!confirm(`Hapus ${target.nama} (${target.nik}) dari sistem?`)) return;
   employees.splice(idx, 1);
   saveEmployees();
+  populateLoginDatalist();
   rebuildFilters();
   filterData();
   showToast('Karyawan dihapus', 'success');
@@ -2260,6 +2269,7 @@ async function fetchFromGoogleSheets(isAutoSync = false) {
         return item;
       });
       saveEmployees();
+      populateLoginDatalist();
       rebuildFilters();
       filterData();
       if (loggedInUser) renderEmployeeDashboard();
@@ -2404,7 +2414,7 @@ function selectMode() { inSelectMode = true; selectedIds.clear(); document.getEl
 function exitSelectMode() { inSelectMode = false; selectedIds.clear(); document.getElementById('selectBar').classList.add('hidden'); filterData(); }
 function toggleSelect(idx) { if (selectedIds.has(idx)) selectedIds.delete(idx); else selectedIds.add(idx); document.getElementById('selectedCount').textContent = selectedIds.size; document.getElementById('bulkDelBtn').disabled = selectedIds.size === 0; renderCards(document.getElementById('searchInput').value.trim().toLowerCase()); }
 function selectAllVisible() { filtered.forEach(e => selectedIds.add(employees.indexOf(e))); document.getElementById('selectedCount').textContent = selectedIds.size; document.getElementById('bulkDelBtn').disabled = false; renderCards(document.getElementById('searchInput').value.trim().toLowerCase()); }
-function bulkDelete() { if (!confirm(`Hapus ${selectedIds.size} karyawan?`)) return; [...selectedIds].sort((a, b) => b - a).forEach(i => employees.splice(i, 1)); selectedIds.clear(); exitSelectMode(); saveEmployees(); rebuildFilters(); filterData(); showToast('Karyawan dihapus', 'success'); }
+function bulkDelete() { if (!confirm(`Hapus ${selectedIds.size} karyawan?`)) return; [...selectedIds].sort((a, b) => b - a).forEach(i => employees.splice(i, 1)); selectedIds.clear(); exitSelectMode(); saveEmployees(); populateLoginDatalist(); rebuildFilters(); filterData(); showToast('Karyawan dihapus', 'success'); }
 
 function openModal(id) { document.getElementById('modal-' + id).classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
 function closeModal(id) { document.getElementById('modal-' + id).classList.add('hidden'); document.body.style.overflow = ''; if (id === 'add') document.getElementById('f-editIndex').value = '-1'; }
@@ -2434,6 +2444,7 @@ function highlightText(t, q) {
 function init() {
   startLiveClocks();
   const cfg = getConfig();
+  saveConfig(cfg);
   document.getElementById('webAppUrlInput').value = cfg.webAppUrl || '';
   document.getElementById('sheetUrlInput').value = cfg.sheetUrl || DEFAULT_CONFIG.sheetUrl;
   document.getElementById('sheetNameInput').value = cfg.sheetName || 'Presensi_Harian';
@@ -2448,9 +2459,12 @@ function init() {
 
   initDeviceMode();
 
+  // Langsung sinkronkan saat halaman pertama kali dibuka
+  syncNowWithSheets(localStorage.getItem(KEY_DEVICE_MODE) === 'kiosk');
+
   // Background sync berkala setiap 60 detik jika ada koneksi
   setInterval(() => {
-    syncNowWithSheets(false);
+    syncNowWithSheets(localStorage.getItem(KEY_DEVICE_MODE) === 'kiosk');
   }, 60000);
 }
 
