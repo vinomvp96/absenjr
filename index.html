@@ -858,9 +858,13 @@ const DEFAULT_CONFIG = {
   sheetUrl: "https://docs.google.com/spreadsheets/d/1Ctbdrr3B3W8PAVHa3-ADJ5fTHFHgEW9QHmgIXrr_nxI/edit?gid=0#gid=0",
   sheetName: "Presensi_Harian",
   sheetRange: "A5:U100",
-  webAppUrl: "https://script.google.com/macros/s/AKfycbx2vG5mYjv5V7-3MtRaj71zYKuksIgRUNOlgS_OjjsXfwrxaTDKMlqCOBF3mMB0kkyU/exec",
+  webAppUrl: "https://script.google.com/macros/s/AKfycbxZ0mpJZm_UIrcoCASvvBHDJGLz49DxwD4j8MY-c5C3p48wIDkLudR2S-yHim0sYj_AKA/exec",
   adminPin: "8888"
 };
+
+const OLD_WEBAPP_URLS = [
+  "https://script.google.com/macros/s/AKfycbx2vG5mYjv5V7-3MtRaj71zYKuksIgRUNOlgS_OjjsXfwrxaTDKMlqCOBF3mMB0kkyU/exec"
+];
 
 const DEFAULT_EMPLOYEES = [
   { no: 1, nik: "EMP001", nama: "Arya Pratama", jabatan: "Store Leader", shift: "Pagi", pin: "123456", noHp: "081234567890", jadwalMasuk: "08:00", jadwalKeluar: "16:00", checkIn: "-", breakStart: "-", breakEnd: "-", checkOut: "-", totalJam: "-", status: "Tidak Hadir", photoIn: "", photoBreakStart: "", photoBreakEnd: "", photoOut: "" },
@@ -898,10 +902,11 @@ function getConfig() {
     const raw = localStorage.getItem(KEY_CONFIG);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const isOldUrl = !parsed.webAppUrl || OLD_WEBAPP_URLS.includes(parsed.webAppUrl);
       return {
         ...DEFAULT_CONFIG,
         ...parsed,
-        webAppUrl: parsed.webAppUrl || DEFAULT_CONFIG.webAppUrl,
+        webAppUrl: isOldUrl ? DEFAULT_CONFIG.webAppUrl : parsed.webAppUrl,
         sheetUrl: parsed.sheetUrl || DEFAULT_CONFIG.sheetUrl
       };
     }
